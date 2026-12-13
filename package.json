@@ -7,6 +7,7 @@
 		"crawl": "pnpm --filter @kms-mathdict/crawler crawl",
 		"build:data": "pnpm --filter @kms-mathdict/crawler build:data",
 		"typecheck": "pnpm -r typecheck",
+		"test": "pnpm -r test",
 		"format": "prettier --write ."
 	},
 	"devDependencies": {
