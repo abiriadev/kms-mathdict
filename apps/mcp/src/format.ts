@@ -15,7 +15,8 @@ function block(heading: string, entries: Entry[]): string[] {
 
 export function formatLookup(results: LookupResult[]): string {
 	const lines: string[] = []
-	for (const { term, exact, parts, related, containing } of results) {
+	for (const result of results) {
+		const { term, exact, parts, related, containing } = result
 		lines.push(term)
 		if (exact.length > 0) {
 			lines.push(
@@ -29,7 +30,7 @@ export function formatLookup(results: LookupResult[]): string {
 			}
 			if (containing > 0) {
 				lines.push(
-					`  ${containing} more entries contain "${term}" (use search)`,
+					`  ${containing} more entries contain "${result.foldedTerm ?? term}" (use search)`,
 				)
 			}
 		} else if (parts.length > 0) {

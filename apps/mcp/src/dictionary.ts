@@ -35,7 +35,9 @@ export interface LookupResult {
 	exact: Entry[]
 	/** on a miss: entries for the longest parts of the term that do exist */
 	parts: Entry[]
-	/** how many other entries merely contain the term */
+	/** set when the term only matched after folding, e.g. a plural ending */
+	foldedTerm?: string
+	/** how many other entries merely contain the term, or its folded form */
 	containing: number
 	/** on a miss with no parts: the best entries containing the term */
 	related: Entry[]
@@ -166,21 +168,23 @@ export class Dictionary {
 		}
 	}
 
-	/** Entries where one alternative equals the key, ignoring spacing last. */
-	#exact(key: string): Indexed[] {
+	/**
+	 * Entries where one alternative equals the key, ignoring spacing last.
+	 * Also returns the form of the key that matched.
+	 */
+	#exact(key: string): { items: Indexed[]; key: string } {
 		const direct = this.#byKey.get(key)
-		if (direct) return direct
+		if (direct) return { items: direct, key }
 
 		// plural of the last word: "abelian groups" -> "abelian group"
 		const words = key.split(' ')
 		for (const singular of singulars(words.at(-1)!)) {
-			const folded = this.#byKey.get(
-				[...words.slice(0, -1), singular].join(' '),
-			)
-			if (folded) return folded
+			const folded = [...words.slice(0, -1), singular].join(' ')
+			const items = this.#byKey.get(folded)
+			if (items) return { items, key: folded }
 		}
 
-		return this.#byTightKey.get(tighten(key)) ?? []
+		return { items: this.#byTightKey.get(tighten(key)) ?? [], key }
 	}
 
 	/**
@@ -199,7 +203,9 @@ export class Dictionary {
 				let matched = 0
 				for (let end = words.length; end > start; end--) {
 					if (start === 0 && end === words.length) continue
-					const items = this.#exact(words.slice(start, end).join(' '))
+					const { items } = this.#exact(
+						words.slice(start, end).join(' '),
+					)
 					if (items.length > 0) {
 						for (const item of items) found.add(item)
 						matched = end - start
@@ -285,9 +291,14 @@ export class Dictionary {
 		if (key === '') {
 			return { term, exact: [], parts: [], containing: 0, related: [] }
 		}
-		const exact = this.#exact(key).map(item => item.entry)
+		const found = this.#exact(key)
+		const exact = found.items.map(item => item.entry)
 		const exactSet = new Set(exact)
-		const others = this.#scan(key).filter(hit => !exactSet.has(hit.entry))
+		// count against the form that matched, so "abelian groups" reports the
+		// same neighbours as "abelian group"
+		const others = this.#scan(found.key).filter(
+			hit => !exactSet.has(hit.entry),
+		)
 		const parts =
 			exact.length > 0 ? [] : this.#parts(key).map(item => item.entry)
 		const related =
@@ -296,7 +307,14 @@ export class Dictionary {
 				: sortHits(others)
 						.slice(0, RELATED_LIMIT)
 						.map(hit => hit.entry)
-		return { term, exact, parts, containing: others.length, related }
+		return {
+			term,
+			exact,
+			parts,
+			...(found.key !== key && { foldedTerm: found.key }),
+			containing: others.length,
+			related,
+		}
 	}
 
 	search(query: string, limit: number, offset: number): SearchResult {
@@ -307,6 +325,10 @@ export class Dictionary {
 	}
 }
 
+/**
+ * Orders by match quality, then by the alternative that matched. Shorter
+ * matches come first since the query makes up more of them.
+ */
 function sortHits(hits: SearchHit[]): SearchHit[] {
 	return hits.sort(
 		(a, b) =>
