@@ -1,7 +1,13 @@
+import { join } from 'node:path'
+
+// paths are anchored at the repository root, so the scripts behave the same
+// from any working directory
+const ROOT = join(import.meta.dirname, '../../..')
+
 export const BASE_URL = 'https://www.kms.or.kr/mathdict/list.html'
 export const PAGE_SIZE = 30
-export const RAW_DIR = '.cache/raw'
-export const DATA_FILE = 'data/mathdict.tsv'
+export const RAW_DIR = join(ROOT, '.cache/raw')
+export const DATA_FILE = join(ROOT, 'data/mathdict.tsv')
 
 export interface Entry {
 	en: string
@@ -63,5 +69,5 @@ export function parsePage(html: string): Page {
 }
 
 export function rawPagePath(start: number): string {
-	return `${RAW_DIR}/start-${String(start).padStart(6, '0')}.html`
+	return join(RAW_DIR, `start-${String(start).padStart(6, '0')}.html`)
 }

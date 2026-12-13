@@ -2,7 +2,7 @@
 // The output keeps the site's order and text verbatim, one entry per line.
 
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
-import { dirname } from 'node:path'
+import { dirname, relative } from 'node:path'
 import {
 	DATA_FILE,
 	PAGE_SIZE,
@@ -49,6 +49,6 @@ await mkdir(dirname(DATA_FILE), { recursive: true })
 await writeFile(DATA_FILE, lines.join('\n') + '\n')
 
 console.log(
-	`${entries.length} entries written to ${DATA_FILE}` +
+	`${entries.length} entries written to ${relative(process.cwd(), DATA_FILE)}` +
 		` (${duplicates} duplicates, ${empty} with an empty field)`,
 )

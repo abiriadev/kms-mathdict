@@ -1,18 +1,15 @@
 {
-	"name": "package",
+	"name": "kms-mathdict",
 	"version": "0.0.0",
+	"private": true,
 	"type": "module",
-	"main": "dist/index.js",
 	"scripts": {
-		"crawl": "node scripts/crawl.ts",
-		"build:data": "node scripts/build-data.ts",
-		"build": "swc src -d dist --strip-leading-paths",
-		"build:type": "tsc",
-		"start": "node --enable-source-maps --env-file .env dist/index.js",
-		"start:dev": "tsx --env-file .env ./src/index.ts"
+		"crawl": "pnpm --filter @kms-mathdict/crawler crawl",
+		"build:data": "pnpm --filter @kms-mathdict/crawler build:data",
+		"typecheck": "pnpm -r typecheck",
+		"format": "prettier --write ."
 	},
 	"devDependencies": {
-		"@types/node": "^24.19.5",
 		"prettier": "^3.10.2",
 		"typescript": "^7.0.2"
 	}
