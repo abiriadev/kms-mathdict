@@ -1,0 +1,10 @@
+{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "kms-mathdict",
+	"main": "src/index.ts",
+	"compatibility_date": "2026-12-01",
+	"compatibility_flags": ["nodejs_compat"],
+	// the dictionary is bundled into the worker as a text module
+	"rules": [{ "type": "Text", "globs": ["**/*.tsv"], "fallthrough": true }],
+	"observability": { "enabled": true },
+}
