@@ -6,5 +6,7 @@
 	"compatibility_flags": ["nodejs_compat"],
 	// the dictionary is bundled into the worker as a text module
 	"rules": [{ "type": "Text", "globs": ["**/*.tsv"], "fallthrough": true }],
+	// set with "wrangler secret put AUTH_TOKEN", or in .dev.vars for local dev
+	"secrets": { "required": ["AUTH_TOKEN"] },
 	"observability": { "enabled": true },
 }

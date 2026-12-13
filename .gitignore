@@ -11,4 +11,5 @@ ignored
 dist
 *.log
 .wrangler
+.dev.vars
 worker-configuration.d.ts

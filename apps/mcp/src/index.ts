@@ -2,6 +2,7 @@ import { McpServer } from '@modelcontextprotocol/server'
 import { createMcpHandler } from 'agents/mcp/server'
 import { z } from 'zod'
 import tsv from '../../../data/mathdict.tsv'
+import { isAuthorized, unauthorized } from './auth.ts'
 import { Dictionary, parseTsv } from './dictionary.ts'
 import { formatLookup, formatSearch } from './format.ts'
 
@@ -106,6 +107,13 @@ const handler = createMcpHandler(createServer)
 
 export default {
 	fetch(request, env, ctx) {
+		// CORS preflight requests never carry credentials
+		if (
+			request.method !== 'OPTIONS' &&
+			!isAuthorized(request, env.AUTH_TOKEN)
+		) {
+			return unauthorized()
+		}
 		return handler(request, env, ctx)
 	},
-} satisfies ExportedHandler
+} satisfies ExportedHandler<Env>
