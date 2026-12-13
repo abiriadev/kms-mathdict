@@ -20,6 +20,8 @@ export type Tier = (typeof TIERS)[number]
 export interface SearchHit {
 	entry: Entry
 	tier: Tier
+	/** the normalized alternative that matched, used for ordering */
+	matched: string
 }
 
 export interface SearchResult {
@@ -229,39 +231,51 @@ export class Dictionary {
 		return [...found]
 	}
 
-	#tier(item: Indexed, key: string, tightKey: string): Tier | null {
-		let best: number | null = null
-		const consider = (tier: Tier) => {
+	#match(item: Indexed, key: string, tightKey: string): SearchHit | null {
+		let best: { rank: number; matched: string } | null = null
+		const consider = (tier: Tier, matched: string) => {
 			const rank = TIERS.indexOf(tier)
-			if (best === null || rank < best) best = rank
+			if (
+				best === null ||
+				rank < best.rank ||
+				(rank === best.rank && matched.length < best.matched.length)
+			) {
+				best = { rank, matched }
+			}
 		}
 		for (const candidate of item.keys) {
 			const at = candidate.indexOf(key)
 			if (at === -1) continue
-			if (candidate === key) consider('exact')
-			else if (at === 0) consider('prefix')
-			else if (hasWordStart(candidate, key)) consider('word')
-			else if (candidate.endsWith(key)) consider('suffix')
-			else consider('inside')
+			if (candidate === key) consider('exact', candidate)
+			else if (at === 0) consider('prefix', candidate)
+			else if (hasWordStart(candidate, key)) consider('word', candidate)
+			else if (candidate.endsWith(key)) consider('suffix', candidate)
+			else consider('inside', candidate)
 		}
 		// Ignoring spaces helps with Korean, where spacing of compounds varies.
 		// For Latin text it only joins unrelated words together.
-		if (
-			best === null &&
-			HANGUL.test(key) &&
-			item.tightKeys.some(k => k.includes(tightKey))
-		) {
-			consider('spacing')
+		if (best === null && HANGUL.test(key)) {
+			for (const candidate of item.tightKeys) {
+				if (candidate.includes(tightKey)) consider('spacing', candidate)
+			}
 		}
-		return best === null ? null : TIERS[best]!
+		// the closure assignment is invisible to control flow analysis
+		const found = best as { rank: number; matched: string } | null
+		return found === null
+			? null
+			: {
+					entry: item.entry,
+					tier: TIERS[found.rank]!,
+					matched: found.matched,
+				}
 	}
 
 	#scan(key: string): SearchHit[] {
 		const tightKey = tighten(key)
 		const hits: SearchHit[] = []
 		for (const item of this.#items) {
-			const tier = this.#tier(item, key, tightKey)
-			if (tier) hits.push({ entry: item.entry, tier })
+			const hit = this.#match(item, key, tightKey)
+			if (hit) hits.push(hit)
 		}
 		return hits
 	}
@@ -297,7 +311,8 @@ function sortHits(hits: SearchHit[]): SearchHit[] {
 	return hits.sort(
 		(a, b) =>
 			TIERS.indexOf(a.tier) - TIERS.indexOf(b.tier) ||
-			a.entry.en.length - b.entry.en.length ||
+			a.matched.length - b.matched.length ||
+			a.matched.localeCompare(b.matched) ||
 			a.entry.en.localeCompare(b.entry.en),
 	)
 }
@@ -311,6 +326,10 @@ function push<K, V>(map: Map<K, V[]>, key: K, value: V) {
 /** True if the key occurs right after a space or punctuation. */
 function hasWordStart(candidate: string, key: string): boolean {
 	for (
+/**
+ * Orders by match quality, then by the alternative that matched. Shorter
+ * matches come first since the query makes up more of them.
+ */
 		let at = candidate.indexOf(key, 1);
 		at !== -1;
 		at = candidate.indexOf(key, at + 1)
