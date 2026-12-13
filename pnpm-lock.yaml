@@ -21,7 +21,7 @@ importers:
         specifier: ^24.19.5
         version: 24.19.5
 
-  apps/worker:
+  apps/mcp:
     dependencies:
       '@modelcontextprotocol/server':
         specifier: 2.4.0
